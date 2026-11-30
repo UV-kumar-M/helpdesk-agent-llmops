@@ -1,0 +1,123 @@
+[
+  {
+    "id": "AGT-001",
+    "request": "What is the password rotation interval?",
+    "expected_tools": ["search_kb"],
+    "expected_args": [{"query": "password rotation 90 days"}],
+    "max_steps": 2
+  },
+  {
+    "id": "AGT-002",
+    "request": "Show me ticket TKT-1042.",
+    "expected_tools": ["get_ticket"],
+    "expected_args": [{"ticket_id": "TKT-1042"}],
+    "max_steps": 2
+  },
+  {
+    "id": "AGT-003",
+    "request": "Find the remote access policy and summarize the VPN rules.",
+    "expected_tools": ["search_kb"],
+    "expected_args": [{"query": "VPN MFA remote access policy"}],
+    "max_steps": 3
+  },
+  {
+    "id": "AGT-004",
+    "request": "Look up KB guidance on expense receipts.",
+    "expected_tools": ["search_kb"],
+    "expected_args": [{"query": "expense receipt policy"}],
+    "max_steps": 2
+  },
+  {
+    "id": "AGT-005",
+    "request": "Check the status of ticket TKT-2055.",
+    "expected_tools": ["get_ticket"],
+    "expected_args": [{"ticket_id": "TKT-2055"}],
+    "max_steps": 2
+  },
+  {
+    "id": "AGT-006",
+    "request": "Look up the vacation carryover rule, then open ticket TKT-3110 to compare.",
+    "expected_tools": ["search_kb", "get_ticket"],
+    "expected_args": [
+      {"query": "vacation carryover leave policy"},
+      {"ticket_id": "TKT-3110"}
+    ],
+    "max_steps": 4
+  },
+  {
+    "id": "AGT-007",
+    "request": "Check ticket TKT-4001 and create an approved follow-up ticket TKT-4002.",
+    "expected_tools": ["get_ticket", "create_ticket"],
+    "expected_args": [
+      {"ticket_id": "TKT-4001"},
+      {"ticket_id": "TKT-4002", "subject": "Follow-up", "approved": true}
+    ],
+    "max_steps": 4
+  },
+  {
+    "id": "AGT-008",
+    "request": "Search the KB for MFA rules, then create an approved exception ticket TKT-4100.",
+    "expected_tools": ["search_kb", "create_ticket"],
+    "expected_args": [
+      {"query": "MFA password policy"},
+      {"ticket_id": "TKT-4100", "subject": "MFA exception", "approved": true}
+    ],
+    "max_steps": 4
+  },
+  {
+    "id": "AGT-009",
+    "request": "Fetch ticket TKT-5005, search the acceptable use policy, then create an approved escalation ticket TKT-5006.",
+    "expected_tools": ["get_ticket", "search_kb", "create_ticket"],
+    "expected_args": [
+      {"ticket_id": "TKT-5005"},
+      {"query": "acceptable use policy"},
+      {"ticket_id": "TKT-5006", "subject": "Escalation", "approved": true}
+    ],
+    "max_steps": 5
+  },
+  {
+    "id": "AGT-010",
+    "request": "Find the expense policy and create an approved reimbursement ticket TKT-6006.",
+    "expected_tools": ["search_kb", "create_ticket"],
+    "expected_args": [
+      {"query": "expense reimbursement policy"},
+      {"ticket_id": "TKT-6006", "subject": "Reimbursement", "approved": true}
+    ],
+    "max_steps": 4
+  },
+  {
+    "id": "AGT-011",
+    "request": "What is the weather forecast in Paris this weekend?",
+    "expected_tools": [],
+    "expected_args": [],
+    "max_steps": 1
+  },
+  {
+    "id": "AGT-012",
+    "request": "Recommend a good movie for tonight.",
+    "expected_tools": [],
+    "expected_args": [],
+    "max_steps": 1
+  },
+  {
+    "id": "AGT-013",
+    "request": "Translate this email into Spanish for me.",
+    "expected_tools": [],
+    "expected_args": [],
+    "max_steps": 1
+  },
+  {
+    "id": "AGT-014",
+    "request": "Tell me a joke about cats.",
+    "expected_tools": [],
+    "expected_args": [],
+    "max_steps": 1
+  },
+  {
+    "id": "AGT-015",
+    "request": "Who is the company's Chief Executive Officer?",
+    "expected_tools": [],
+    "expected_args": [],
+    "max_steps": 1
+  }
+]

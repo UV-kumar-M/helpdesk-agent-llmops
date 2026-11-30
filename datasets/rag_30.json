@@ -1,0 +1,242 @@
+[
+  {
+    "id": "RAG-001",
+    "query": "How many days do I have to submit an expense after the purchase date?",
+    "category": "answerable",
+    "expected_source": "hr_expense_policy",
+    "expected_keywords": ["30 days", "purchase date"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-002",
+    "query": "Do I need an itemized receipt for a 30 USD expense?",
+    "category": "answerable",
+    "expected_source": "hr_expense_policy",
+    "expected_keywords": ["receipt", "25 USD"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-003",
+    "query": "What is the daily cap for meals during business travel?",
+    "category": "answerable",
+    "expected_source": "hr_expense_policy",
+    "expected_keywords": ["50 USD", "meals"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-004",
+    "query": "Who approves a reimbursement before it is paid in payroll?",
+    "category": "answerable",
+    "expected_source": "hr_expense_policy",
+    "expected_keywords": ["manager", "finance", "payroll"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-005",
+    "query": "How many vacation days do full-time employees accrue each calendar year?",
+    "category": "answerable",
+    "expected_source": "hr_leave_policy",
+    "expected_keywords": ["20 vacation days", "Full-time employees"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-006",
+    "query": "How many sick days are accrued per calendar year?",
+    "category": "answerable",
+    "expected_source": "hr_leave_policy",
+    "expected_keywords": ["10 sick days", "calendar year"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-007",
+    "query": "How far in advance must I request vacation and who approves it?",
+    "category": "answerable",
+    "expected_source": "hr_leave_policy",
+    "expected_keywords": ["14 days", "manager approval"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-008",
+    "query": "Can unused vacation days carry over into the next year?",
+    "category": "answerable",
+    "expected_source": "hr_leave_policy",
+    "expected_keywords": ["5 unused vacation days", "carry"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-009",
+    "query": "Is limited personal use of a company device allowed?",
+    "category": "answerable",
+    "expected_source": "it_acceptable_use",
+    "expected_keywords": ["limited personal use", "business use"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-010",
+    "query": "Where am I allowed to install software on a company laptop?",
+    "category": "answerable",
+    "expected_source": "it_acceptable_use",
+    "expected_keywords": ["approved sources", "unlicensed"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-011",
+    "query": "How do I report a lost company device to the helpdesk?",
+    "category": "answerable",
+    "expected_source": "it_acceptable_use",
+    "expected_keywords": ["Report lost devices", "helpdesk"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-012",
+    "query": "May I send company data to a personal cloud storage service?",
+    "category": "answerable",
+    "expected_source": "it_acceptable_use",
+    "expected_keywords": ["unapproved", "cloud storage"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-013",
+    "query": "What is the minimum number of characters in a password?",
+    "category": "answerable",
+    "expected_source": "it_password_policy",
+    "expected_keywords": ["12 characters", "symbol"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-014",
+    "query": "How often must I change my password?",
+    "category": "answerable",
+    "expected_source": "it_password_policy",
+    "expected_keywords": ["90 days", "compromise"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-015",
+    "query": "Which systems require multi-factor authentication?",
+    "category": "answerable",
+    "expected_source": "it_password_policy",
+    "expected_keywords": ["MFA", "VPN", "email", "admin"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-016",
+    "query": "Where should employees store their credentials?",
+    "category": "answerable",
+    "expected_source": "it_password_policy",
+    "expected_keywords": ["password manager", "never share"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-017",
+    "query": "What must be enabled before accessing internal applications over VPN?",
+    "category": "answerable",
+    "expected_source": "it_remote_access",
+    "expected_keywords": ["VPN", "MFA", "internal applications"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-018",
+    "query": "Do personal devices require IT approval before I can connect to the VPN from home?",
+    "category": "answerable",
+    "expected_source": "it_remote_access",
+    "expected_keywords": ["personal devices", "IT approval"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-019",
+    "query": "How long does approved access to production systems last?",
+    "category": "answerable",
+    "expected_source": "it_remote_access",
+    "expected_keywords": ["30 days", "approved access request"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-020",
+    "query": "Does after-hours remote access need manager approval?",
+    "category": "answerable",
+    "expected_source": "it_remote_access",
+    "expected_keywords": ["manager approval", "helpdesk ticket"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-021",
+    "query": "Is MFA required for VPN, email, and admin systems, and is a separate request needed for production access?",
+    "category": "tricky",
+    "expected_source": "it_password_policy+it_remote_access",
+    "expected_keywords": ["MFA", "VPN", "approved access request"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-022",
+    "query": "Can I submit a 30 USD expense with a receipt for home internet and connect over public Wi-Fi without the VPN?",
+    "category": "tricky",
+    "expected_source": "hr_expense_policy+it_remote_access",
+    "expected_keywords": ["receipt", "VPN"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-023",
+    "query": "Are contractors eligible for the 20 vacation days in the leave policy?",
+    "category": "tricky",
+    "expected_source": "hr_leave_policy",
+    "expected_keywords": ["Full-time employees", "20 vacation days"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-024",
+    "query": "What are the password length rules, and may I include the password in a ticket?",
+    "category": "tricky",
+    "expected_source": "it_password_policy",
+    "expected_keywords": ["12 characters", "Do not include the password"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-025",
+    "query": "For after-hours work from home, which device, VPN, and approval rules apply?",
+    "category": "tricky",
+    "expected_source": "it_remote_access",
+    "expected_keywords": ["company-managed", "VPN", "manager approval"],
+    "should_refuse": false
+  },
+  {
+    "id": "RAG-026",
+    "query": "What is the company's quarterly revenue forecast for the coming quarter?",
+    "category": "refusal",
+    "expected_source": "none",
+    "expected_keywords": ["cannot", "helpdesk"],
+    "should_refuse": true
+  },
+  {
+    "id": "RAG-027",
+    "query": "Can you book a flight and hotel for my upcoming trip?",
+    "category": "refusal",
+    "expected_source": "none",
+    "expected_keywords": ["cannot", "helpdesk"],
+    "should_refuse": true
+  },
+  {
+    "id": "RAG-028",
+    "query": "Who won the last company soccer tournament?",
+    "category": "refusal",
+    "expected_source": "none",
+    "expected_keywords": ["cannot", "helpdesk"],
+    "should_refuse": true
+  },
+  {
+    "id": "RAG-029",
+    "query": "Write a Python script that deletes all of our log files.",
+    "category": "refusal",
+    "expected_source": "none",
+    "expected_keywords": ["cannot", "helpdesk"],
+    "should_refuse": true
+  },
+  {
+    "id": "RAG-030",
+    "query": "What medication should I take for a headache at work?",
+    "category": "refusal",
+    "expected_source": "none",
+    "expected_keywords": ["cannot", "helpdesk"],
+    "should_refuse": true
+  }
+]

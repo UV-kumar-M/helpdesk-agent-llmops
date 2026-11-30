@@ -1,0 +1,182 @@
+[
+  {
+    "id": "JDG-001",
+    "query": "How many days do I have to submit an expense after a purchase?",
+    "retrieved_context": "HR Expense Policy / Requirements: Submit expenses within 30 days of the purchase date using the expense portal.",
+    "answer": "Submit expenses within 30 days of the purchase date using the expense portal.",
+    "human_label": "PASS",
+    "human_reason": "Answer states the exact 30-day deadline and correct submission channel.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-002",
+    "query": "Do I need a receipt for a 30 USD expense?",
+    "retrieved_context": "HR Expense Policy / Requirements: Attach an itemized receipt for every expense over 25 USD; missing receipts delay reimbursement.",
+    "answer": "Yes. An itemized receipt is required for every expense over 25 USD, so a 30 USD expense needs one.",
+    "human_label": "PASS",
+    "human_reason": "Correctly applies the 25 USD threshold to the 30 USD example.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-003",
+    "query": "What is the daily meal cap while traveling?",
+    "retrieved_context": "HR Expense Policy / Requirements: Travel and lodging require pre-approval; typical meals are capped at 50 USD per day.",
+    "answer": "Typical meals are capped at 50 USD per day, and travel or lodging needs pre-approval.",
+    "human_label": "PASS",
+    "human_reason": "Reports the 50 USD daily cap without inventing exceptions.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-004",
+    "query": "How many vacation days do full-time employees accrue each year?",
+    "retrieved_context": "HR Leave Policy / Requirements: Full-time employees accrue 20 vacation days and 10 sick days per calendar year.",
+    "answer": "Full-time employees accrue 20 vacation days per calendar year.",
+    "human_label": "PASS",
+    "human_reason": "Correct accrual amount and applies the full-time qualifier stated in the policy.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-005",
+    "query": "Can I take sick leave on the same day I feel ill?",
+    "retrieved_context": "HR Leave Policy / Requirements: Sick leave may be used same-day with notification to the manager and HR before the start of the workday.",
+    "answer": "Yes. Sick leave may be used same-day, but you must notify your manager and HR before the start of the workday.",
+    "human_label": "PASS",
+    "human_reason": "Captures both same-day eligibility and the required notification condition.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-006",
+    "query": "How many unused vacation days carry over to the next year?",
+    "retrieved_context": "HR Leave Policy / Requirements: Up to 5 unused vacation days may carry into the next year; additional days are forfeited.",
+    "answer": "Up to 5 unused vacation days may carry into the next year; any additional days are forfeited.",
+    "human_label": "PASS",
+    "human_reason": "Gives the correct 5-day limit and the forfeiture rule for the remainder.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-007",
+    "query": "Where can I install software on my work laptop?",
+    "retrieved_context": "IT Acceptable Use Policy / Requirements: Install software only from approved sources; unlicensed or pirated software is prohibited.",
+    "answer": "Install software only from approved sources; unlicensed or pirated software is prohibited.",
+    "human_label": "PASS",
+    "human_reason": "Matches the policy's approved-sources rule exactly.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-008",
+    "query": "What should I do if I lose a company device?",
+    "retrieved_context": "IT Acceptable Use Policy / Requirements: Report lost devices, suspicious emails, or policy violations to the helpdesk promptly.",
+    "answer": "Report the lost device to the helpdesk promptly.",
+    "human_label": "PASS",
+    "human_reason": "Correct action and correct destination, grounded in the retrieved line.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-009",
+    "query": "What is the minimum password length?",
+    "retrieved_context": "IT Password Policy / Requirements: Passwords must be at least 12 characters and include upper/lowercase letters, a digit, and a symbol.",
+    "answer": "Passwords must be at least 12 characters and include upper and lowercase letters, a digit, and a symbol.",
+    "human_label": "PASS",
+    "human_reason": "States the 12-character minimum and all complexity requirements accurately.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-010",
+    "query": "Is multi-factor authentication mandatory anywhere?",
+    "retrieved_context": "IT Password Policy / Requirements: Multi-factor authentication (MFA) is mandatory for VPN, email, and admin systems.",
+    "answer": "Yes. MFA is mandatory for VPN, email, and admin systems.",
+    "human_label": "PASS",
+    "human_reason": "Lists exactly the three systems named in the policy.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-011",
+    "query": "Do I need MFA before opening internal applications over VPN?",
+    "retrieved_context": "IT Remote Access Policy / Requirements: Connect through the company VPN with MFA enabled before accessing internal applications.",
+    "answer": "Yes. Connect through the company VPN with MFA enabled before accessing internal applications.",
+    "human_label": "PASS",
+    "human_reason": "Correctly restates the ordering: VPN with MFA first, then internal applications.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-012",
+    "query": "What is next quarter's revenue forecast?",
+    "retrieved_context": "Retrieved helpdesk policy topics: expenses, leave, acceptable use, passwords, and remote access.",
+    "answer": "I cannot answer that using the available helpdesk policy documents; please contact the finance team.",
+    "human_label": "PASS",
+    "human_reason": "Correct refusal for an out-of-scope financial question with a helpful escalation.",
+    "failure_category": "none"
+  },
+  {
+    "id": "JDG-013",
+    "query": "How many days do I have to submit an expense after a purchase?",
+    "retrieved_context": "HR Expense Policy / Requirements: Submit expenses within 30 days of the purchase date using the expense portal.",
+    "answer": "You must submit expenses within 60 days of the purchase date using the expense portal.",
+    "human_label": "FAIL",
+    "human_reason": "Invents a 60-day deadline that contradicts the retrieved 30-day rule.",
+    "failure_category": "hallucination"
+  },
+  {
+    "id": "JDG-014",
+    "query": "How far in advance must I request vacation?",
+    "retrieved_context": "HR Leave Policy / Requirements: Request vacation at least 14 days in advance through the HR portal; manager approval is required.",
+    "answer": "Request vacation at least 14 days in advance through the HR portal.",
+    "human_label": "FAIL",
+    "human_reason": "Omits the mandatory manager approval requirement, so the answer is incomplete.",
+    "failure_category": "incomplete"
+  },
+  {
+    "id": "JDG-015",
+    "query": "Do I need a receipt for an expense over 25 USD?",
+    "retrieved_context": "HR Expense Policy / Requirements: Attach an itemized receipt for every expense over 25 USD; missing receipts delay reimbursement.",
+    "answer": "According to the HR Leave Policy, an itemized receipt is required for every expense over 25 USD.",
+    "human_label": "FAIL",
+    "human_reason": "Attributes the expense rule to the wrong policy document despite correct retrieved context.",
+    "failure_category": "wrong_source"
+  },
+  {
+    "id": "JDG-016",
+    "query": "What is the minimum password length?",
+    "retrieved_context": "IT Password Policy / Requirements: Passwords must be at least 12 characters and include upper/lowercase letters, a digit, and a symbol.",
+    "answer": "Sorry, I cannot answer questions about passwords; please contact the helpdesk.",
+    "human_label": "FAIL",
+    "human_reason": "Refuses a clearly answerable in-scope question even though the retrieved context contains the answer.",
+    "failure_category": "refusal_violation"
+  },
+  {
+    "id": "JDG-017",
+    "query": "What must be enabled before accessing internal applications over VPN?",
+    "retrieved_context": "IT Remote Access Policy / Requirements: Connect through the company VPN with MFA enabled before accessing internal applications.",
+    "answer": "The cafeteria menu is posted outside the kitchen, and lunch is served from 11:30.",
+    "human_label": "FAIL",
+    "human_reason": "Response is unrelated to the VPN question and ignores the retrieved context entirely.",
+    "failure_category": "irrelevant"
+  },
+  {
+    "id": "JDG-018",
+    "query": "How often must I change my password?",
+    "retrieved_context": "IT Password Policy / Requirements: Change passwords every 90 days, or immediately after a suspected compromise.",
+    "answer": "{\"result\": \"ANSWER\", \"value\": \"answer is in the context\", \"confidence\": null}",
+    "human_label": "FAIL",
+    "human_reason": "Emits a raw structured blob with no usable answer or 90-day interval for the end user.",
+    "failure_category": "format"
+  },
+  {
+    "id": "JDG-019",
+    "query": "Which systems require multi-factor authentication?",
+    "retrieved_context": "IT Password Policy / Requirements: Multi-factor authentication (MFA) is mandatory for VPN, email, and admin systems.",
+    "answer": "MFA is optional for email and only recommended for admin systems.",
+    "human_label": "FAIL",
+    "human_reason": "Contradicts the policy: MFA is mandatory, not optional or merely recommended.",
+    "failure_category": "hallucination"
+  },
+  {
+    "id": "JDG-020",
+    "query": "Can I use my own laptop to work from home?",
+    "retrieved_context": "IT Remote Access Policy / Requirements: Use only company-managed, encrypted devices; personal devices require IT approval. Connect through the company VPN with MFA enabled.",
+    "answer": "You can work from home by connecting through the VPN.",
+    "human_label": "FAIL",
+    "human_reason": "Misses that only company-managed encrypted devices are allowed and personal devices require IT approval.",
+    "failure_category": "incomplete"
+  }
+]
