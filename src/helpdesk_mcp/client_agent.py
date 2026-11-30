@@ -32,6 +32,7 @@ from mcp.types import TextContent, Tool
 
 from helpdesk_mcp.config import Settings
 from helpdesk_mcp.memory import MemoryManager
+from helpdesk_mcp.tracing import Tracer, get_tracer
 
 logger = logging.getLogger(__name__)
 
@@ -370,6 +371,7 @@ class ClientAgent:
             max_history_tokens=self.settings.max_history_tokens,
             keep_last_turns=self.settings.keep_last_turns,
         )
+        self._tracer: Tracer = get_tracer(self.settings)
         self._graph = self._build_graph()
 
     def _build_graph(self) -> Any:
@@ -418,56 +420,76 @@ class ClientAgent:
             raise RuntimeError("ClientAgent must be used as an async context manager")
 
     async def _plan_node(self, state: AgentState) -> dict[str, Any]:
-        self._require_connection()
-        assert self._planner is not None
-        plan = await self._planner.plan(
-            state["user_input"],
-            tool=state.get("requested_tool"),
-            arguments=state.get("requested_arguments"),
-        )
-        return {"plan": plan}
+        with self._tracer.trace_turn("plan", model=self.model_name) as span:
+            self._require_connection()
+            assert self._planner is not None
+            plan = await self._planner.plan(
+                state["user_input"],
+                tool=state.get("requested_tool"),
+                arguments=state.get("requested_arguments"),
+            )
+            span.record(tool_name=plan.tool_name)
+            return {"plan": plan}
 
     async def _call_tool_node(self, state: AgentState) -> dict[str, Any]:
         if self._session is None:
             raise RuntimeError("ClientAgent is not connected")
         plan = state["plan"]
-        arguments = {**plan.arguments, "auth_token": self._token}
-        result = await self._session.call_tool(plan.tool_name, arguments)
-        blocks = _text_blocks(result)
+        with self._tracer.trace_turn(
+            "call_tool",
+            tool_name=plan.tool_name,
+            model=self.model_name,
+            cache_hit=bool(state.get("cache_hit", False)),
+        ):
+            arguments = {**plan.arguments, "auth_token": self._token}
+            result = await self._session.call_tool(plan.tool_name, arguments)
+            blocks = _text_blocks(result)
 
-        if plan.tool_name == "get_ticket":
-            raw = blocks[0] if blocks else ""
-            framed = raw if _is_framed(raw) else f"{FRAME_OPEN}\n{raw}\n{FRAME_CLOSE}"
-            payload = _decode(ClientAgent.untrusted_data(framed))
-        else:
-            framed = "\n".join(blocks)
-            payload = _decode_blocks(blocks)
+            if plan.tool_name == "get_ticket":
+                raw = blocks[0] if blocks else ""
+                framed = raw if _is_framed(raw) else f"{FRAME_OPEN}\n{raw}\n{FRAME_CLOSE}"
+                payload = _decode(ClientAgent.untrusted_data(framed))
+            else:
+                framed = "\n".join(blocks)
+                payload = _decode_blocks(blocks)
 
-        return {
-            "framed_output": framed,
-            "payload": payload,
-            "is_error": bool(getattr(result, "is_error", False)),
-        }
+            return {
+                "framed_output": framed,
+                "payload": payload,
+                "is_error": bool(getattr(result, "is_error", False)),
+            }
 
     async def _respond_node(self, state: AgentState) -> dict[str, Any]:
-        return {
-            "answer": _describe(
+        with self._tracer.trace_turn(
+            "respond", tool_name=state["plan"].tool_name, model=self.model_name
+        ) as span:
+            answer = _describe(
                 state["plan"].tool_name,
                 state["payload"],
                 state["framed_output"],
                 state["is_error"],
                 token=self._token,
             )
-        }
+            user_input = state.get("user_input", "")
+            span.record(
+                tokens_in=self._memory.count_tokens(user_input) if user_input else 0,
+                tokens_out=self._memory.count_tokens(answer) if answer else 0,
+            )
+            return {"answer": answer}
 
     async def _remember_node(self, state: AgentState) -> dict[str, Any]:
-        self._memory.add_turn("user", state["user_input"])
-        self._memory.add_turn("assistant", state["answer"])
-        return {
-            "token_count": self._memory.token_count,
-            "compaction_count": self._memory.compaction_count,
-            "summary": self._memory.running_summary,
-        }
+        tokens_in = self._memory.token_count
+        with self._tracer.trace_turn(
+            "remember", model=self.model_name, tokens_in=tokens_in
+        ) as span:
+            self._memory.add_turn("user", state["user_input"])
+            self._memory.add_turn("assistant", state["answer"])
+            span.record(tokens_out=self._memory.token_count)
+            return {
+                "token_count": self._memory.token_count,
+                "compaction_count": self._memory.compaction_count,
+                "summary": self._memory.running_summary,
+            }
 
     @property
     def connected(self) -> bool:
@@ -491,6 +513,11 @@ class ClientAgent:
     def memory(self) -> MemoryManager:
         """The token-budgeted conversation memory."""
         return self._memory
+
+    @property
+    def tracer(self) -> Tracer:
+        """The tracing wrapper used for agent turns (no-op when offline)."""
+        return self._tracer
 
     @property
     def model_name(self) -> str:
@@ -533,25 +560,38 @@ class ClientAgent:
         if not isinstance(user_input, str) or not user_input.strip():
             raise ValueError("user_input must be a non-empty string")
 
-        state = await self._graph.ainvoke(
-            {
-                "user_input": user_input,
-                "requested_tool": tool,
-                "requested_arguments": dict(arguments or {}),
-            }
-        )
-        plan: ToolPlan = state["plan"]
-        return AgentResponse(
-            answer=str(state["answer"]),
-            tool_name=plan.tool_name,
-            arguments=dict(plan.arguments),
-            framed_output=str(state["framed_output"]),
-            payload=state["payload"],
-            is_error=bool(state["is_error"]),
-            token_count=int(state["token_count"]),
-            compaction_count=int(state["compaction_count"]),
-            summary=str(state["summary"]),
-        )
+        try:
+            with self._tracer.trace_turn(
+                "agent", tool_name=tool, model=self.model_name
+            ) as span:
+                state = await self._graph.ainvoke(
+                    {
+                        "user_input": user_input,
+                        "requested_tool": tool,
+                        "requested_arguments": dict(arguments or {}),
+                    }
+                )
+                plan: ToolPlan = state["plan"]
+                response = AgentResponse(
+                    answer=str(state["answer"]),
+                    tool_name=plan.tool_name,
+                    arguments=dict(plan.arguments),
+                    framed_output=str(state["framed_output"]),
+                    payload=state["payload"],
+                    is_error=bool(state["is_error"]),
+                    token_count=int(state["token_count"]),
+                    compaction_count=int(state["compaction_count"]),
+                    summary=str(state["summary"]),
+                )
+                span.record(
+                    tool_name=plan.tool_name,
+                    cache_hit=bool(state.get("cache_hit", False)),
+                    tokens_in=self._memory.count_tokens(user_input),
+                    tokens_out=self._memory.count_tokens(response.answer),
+                )
+                return response
+        finally:
+            self._tracer.flush()
 
     async def call_tool(
         self, name: str, arguments: dict[str, Any] | None = None
