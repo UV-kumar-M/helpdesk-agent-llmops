@@ -15,11 +15,11 @@ Execute one milestone at a time. Each milestone ends with `uv run python -m ruff
 
 ## M2 — Model Router + TTL Response Cache + Benchmark Runner + Unit Tests
 
-- [ ] Add `router.py` with deterministic cheap/strong/offline decisions recorded for metrics.
-- [ ] Add `cache.py` with canonical key, injectable clock, TTL expiry, read-only-only caching, no auth token in keys.
-- [ ] Integrate router/cache into `client_agent.py`; add defaulted `AgentResponse` metadata fields.
-- [ ] Add benchmark summary computation: `success_rate`, `cost_per_task_usd`, `p95_latency_ms`, cache hit rate, model mix (offline cost labeled `$0.000`).
-- [ ] Add `tests/test_router.py`, `tests/test_cache.py`, and benchmark/metric unit tests (deterministic clock and timings).
+- [x] Add `router.py` with deterministic cheap/strong/offline decisions recorded for metrics.
+- [x] Add `cache.py` with canonical key, injectable clock, TTL expiry, read-only-only caching, no auth token in keys.
+- [x] Integrate router/cache into `client_agent.py`; add defaulted `AgentResponse` metadata fields.
+- [x] Add benchmark summary computation: `success_rate`, `cost_per_task_usd`, `p95_latency_ms`, cache hit rate, model mix (offline cost labeled `$0.000`).
+- [x] Add `tests/test_router.py`, `tests/test_cache.py`, and benchmark/metric unit tests (deterministic clock and timings).
 - **Gate:** ruff + pytest pass; baseline vs optimized metrics captured for the report.
 
 ## M3 — Eval Suite + GitHub Actions CI + Optimization Report

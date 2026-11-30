@@ -18,6 +18,7 @@ import logging
 import re
 import shlex
 import sys
+import time
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
@@ -30,8 +31,10 @@ from langgraph.graph import END, START, StateGraph
 from mcp import ClientSession, StdioServerParameters, stdio_client
 from mcp.types import TextContent, Tool
 
+from helpdesk_mcp.cache import TTLResponseCache
 from helpdesk_mcp.config import Settings
 from helpdesk_mcp.memory import MemoryManager
+from helpdesk_mcp.router import estimate_cost_usd, route_task
 from helpdesk_mcp.tracing import Tracer, get_tracer
 
 logger = logging.getLogger(__name__)
@@ -77,6 +80,12 @@ class AgentResponse:
     token_count: int
     compaction_count: int
     summary: str
+    model_name: str = "offline-mock"
+    cache_hit: bool = False
+    latency_ms: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
 
     @property
     def ok(self) -> bool:
@@ -98,6 +107,9 @@ class AgentState(TypedDict, total=False):
     token_count: int
     compaction_count: int
     summary: str
+    model_name: str
+    cache_hit: bool
+    latency_ms: float
 
 
 class OfflinePlanner:
@@ -206,11 +218,19 @@ class GroqPlanner:
     """Planner backed by ``ChatGroq`` tool calling."""
 
     def __init__(self, settings: Settings, tools: Sequence[Tool]) -> None:
+        self._settings = settings
+        self._tool_schemas = tuple(tools)
         self.tool_names = tuple(tool.name for tool in tools)
-        self._model = ChatGroq(
+        self.model_name = settings.llm_model
+        self._model = self._build_model()
+
+    def _build_model(self) -> Any:
+        """Build a tool-bound ChatGroq client for the currently selected model."""
+        settings = self._settings
+        return ChatGroq(
             api_key=settings.llm_api_key,
             base_url=settings.llm_base_url,
-            model=settings.llm_model,
+            model=self.model_name,
             timeout=settings.llm_timeout_seconds,
             max_retries=settings.llm_max_retries,
         ).bind_tools(
@@ -223,9 +243,16 @@ class GroqPlanner:
                         "parameters": tool.input_schema,
                     },
                 }
-                for tool in tools
+                for tool in self._tool_schemas
             ]
         )
+
+    def use_model(self, model_name: str) -> None:
+        """Switch models when the router selects a different one for a turn."""
+        if model_name == "offline-mock" or model_name == self.model_name:
+            return
+        self.model_name = model_name
+        self._model = self._build_model()
 
     async def plan(
         self,
@@ -347,6 +374,7 @@ class ClientAgent:
         server_cwd: str | Path | None = None,
         server_env: dict[str, str] | None = None,
         planner: Planner | None = None,
+        cache: TTLResponseCache | None = None,
     ) -> None:
         self.settings = settings or Settings()
         self._token = self.settings.mcp_auth_token.get_secret_value()
@@ -362,6 +390,13 @@ class ClientAgent:
             },
         )
         self._planner_override = planner
+        self._cache = cache or TTLResponseCache(
+            ttl_seconds=self.settings.cache_ttl_seconds,
+            enabled=self.settings.cache_enabled,
+        )
+        self._active_model = (
+            "offline-mock" if not self.settings.has_llm_api_key else self.settings.llm_model
+        )
         self._stack: AsyncExitStack | None = None
         self._session: ClientSession | None = None
         self._tool_schemas: tuple[Tool, ...] = ()
@@ -419,8 +454,32 @@ class ClientAgent:
         if self._session is None or self._planner is None:
             raise RuntimeError("ClientAgent must be used as an async context manager")
 
+    async def _route_model(self, user_input: str, tool: str | None) -> str:
+        """Choose a model from the explicit directive or a deterministic plan."""
+        names: tuple[str, ...]
+        if tool is not None:
+            names = (tool,)
+        else:
+            try:
+                plan = await OfflinePlanner(self._tool_schemas).plan(user_input)
+                names = (plan.tool_name,)
+            except (TypeError, ValueError):
+                names = ()
+        return route_task(names, has_write="create_ticket" in names, settings=self.settings)
+
+    def _apply_model(self, model_name: str) -> None:
+        """Record the routed model and apply it to the active planner."""
+        self._active_model = model_name
+        if isinstance(self._planner, GroqPlanner):
+            self._planner.use_model(model_name)
+
     async def _plan_node(self, state: AgentState) -> dict[str, Any]:
-        with self._tracer.trace_turn("plan", model=self.model_name) as span:
+        model_name = str(
+            state.get("model_name")
+            or await self._route_model(state["user_input"], state.get("requested_tool"))
+        )
+        self._apply_model(model_name)
+        with self._tracer.trace_turn("plan", model=model_name) as span:
             self._require_connection()
             assert self._planner is not None
             plan = await self._planner.plan(
@@ -428,40 +487,64 @@ class ClientAgent:
                 tool=state.get("requested_tool"),
                 arguments=state.get("requested_arguments"),
             )
-            span.record(tool_name=plan.tool_name)
-            return {"plan": plan}
+            span.record(tool_name=plan.tool_name, model=model_name)
+            return {"plan": plan, "model_name": model_name}
 
     async def _call_tool_node(self, state: AgentState) -> dict[str, Any]:
         if self._session is None:
             raise RuntimeError("ClientAgent is not connected")
         plan = state["plan"]
+        model_name = str(state.get("model_name", self.model_name))
+        start = time.perf_counter()
         with self._tracer.trace_turn(
             "call_tool",
             tool_name=plan.tool_name,
-            model=self.model_name,
-            cache_hit=bool(state.get("cache_hit", False)),
-        ):
-            arguments = {**plan.arguments, "auth_token": self._token}
-            result = await self._session.call_tool(plan.tool_name, arguments)
-            blocks = _text_blocks(result)
+            model=model_name,
+        ) as span:
+            cache_hit, cached = self._cache.lookup(plan.tool_name, plan.arguments)
+            span.record(cache_hit=cache_hit)
 
-            if plan.tool_name == "get_ticket":
-                raw = blocks[0] if blocks else ""
-                framed = raw if _is_framed(raw) else f"{FRAME_OPEN}\n{raw}\n{FRAME_CLOSE}"
-                payload = _decode(ClientAgent.untrusted_data(framed))
+            if cache_hit:
+                framed, payload = cached
+                is_error = False
             else:
-                framed = "\n".join(blocks)
-                payload = _decode_blocks(blocks)
+                arguments = {**plan.arguments, "auth_token": self._token}
+                result = await self._session.call_tool(plan.tool_name, arguments)
+                blocks = _text_blocks(result)
 
+                if plan.tool_name == "get_ticket":
+                    raw = blocks[0] if blocks else ""
+                    framed = (
+                        raw if _is_framed(raw) else f"{FRAME_OPEN}\n{raw}\n{FRAME_CLOSE}"
+                    )
+                    payload = _decode(ClientAgent.untrusted_data(framed))
+                else:
+                    framed = "\n".join(blocks)
+                    payload = _decode_blocks(blocks)
+
+                is_error = bool(getattr(result, "is_error", False))
+                self._cache.put(
+                    plan.tool_name,
+                    plan.arguments,
+                    (framed, payload),
+                    is_error=is_error,
+                )
+
+            latency_ms = round(max(0.0, (time.perf_counter() - start) * 1000.0), 3)
+            span.record(latency_ms=latency_ms)
             return {
                 "framed_output": framed,
                 "payload": payload,
-                "is_error": bool(getattr(result, "is_error", False)),
+                "is_error": is_error,
+                "cache_hit": cache_hit,
+                "latency_ms": latency_ms,
             }
 
     async def _respond_node(self, state: AgentState) -> dict[str, Any]:
         with self._tracer.trace_turn(
-            "respond", tool_name=state["plan"].tool_name, model=self.model_name
+            "respond",
+            tool_name=state["plan"].tool_name,
+            model=str(state.get("model_name", self.model_name)),
         ) as span:
             answer = _describe(
                 state["plan"].tool_name,
@@ -480,7 +563,9 @@ class ClientAgent:
     async def _remember_node(self, state: AgentState) -> dict[str, Any]:
         tokens_in = self._memory.token_count
         with self._tracer.trace_turn(
-            "remember", model=self.model_name, tokens_in=tokens_in
+            "remember",
+            model=str(state.get("model_name", self.model_name)),
+            tokens_in=tokens_in,
         ) as span:
             self._memory.add_turn("user", state["user_input"])
             self._memory.add_turn("assistant", state["answer"])
@@ -520,11 +605,14 @@ class ClientAgent:
         return self._tracer
 
     @property
+    def cache(self) -> TTLResponseCache:
+        """The response cache used around read-only MCP tool calls."""
+        return self._cache
+
+    @property
     def model_name(self) -> str:
-        """Human-readable name of the active planning model."""
-        if self.settings.has_llm_api_key:
-            return f"chatgroq:{self.settings.llm_model}"
-        return "offline-mock"
+        """Name of the model routed for the most recent planning step."""
+        return self._active_model
 
     @property
     def token_count(self) -> int:
@@ -560,18 +648,27 @@ class ClientAgent:
         if not isinstance(user_input, str) or not user_input.strip():
             raise ValueError("user_input must be a non-empty string")
 
+        routed_model = await self._route_model(user_input, tool)
+        self._apply_model(routed_model)
+        start = time.perf_counter()
         try:
             with self._tracer.trace_turn(
-                "agent", tool_name=tool, model=self.model_name
+                "agent", tool_name=tool, model=routed_model
             ) as span:
                 state = await self._graph.ainvoke(
                     {
                         "user_input": user_input,
                         "requested_tool": tool,
                         "requested_arguments": dict(arguments or {}),
+                        "model_name": routed_model,
                     }
                 )
                 plan: ToolPlan = state["plan"]
+                model_name = str(state.get("model_name", routed_model))
+                tokens_in = self._memory.count_tokens(user_input)
+                tokens_out = self._memory.count_tokens(str(state["answer"]))
+                cost_usd = estimate_cost_usd(model_name, tokens_in, tokens_out)
+                latency_ms = round(max(0.0, (time.perf_counter() - start) * 1000.0), 3)
                 response = AgentResponse(
                     answer=str(state["answer"]),
                     tool_name=plan.tool_name,
@@ -582,12 +679,21 @@ class ClientAgent:
                     token_count=int(state["token_count"]),
                     compaction_count=int(state["compaction_count"]),
                     summary=str(state["summary"]),
+                    model_name=model_name,
+                    cache_hit=bool(state.get("cache_hit", False)),
+                    latency_ms=latency_ms,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    cost_usd=cost_usd,
                 )
                 span.record(
                     tool_name=plan.tool_name,
-                    cache_hit=bool(state.get("cache_hit", False)),
-                    tokens_in=self._memory.count_tokens(user_input),
-                    tokens_out=self._memory.count_tokens(response.answer),
+                    model=model_name,
+                    cache_hit=response.cache_hit,
+                    latency_ms=latency_ms,
+                    tokens_in=tokens_in,
+                    tokens_out=tokens_out,
+                    cost_usd=cost_usd,
                 )
                 return response
         finally:
