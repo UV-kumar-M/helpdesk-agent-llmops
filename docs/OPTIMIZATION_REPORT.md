@@ -2,9 +2,9 @@
 
 This report documents the architecture, the two measured optimizations
 (**model routing** for cost and a **TTL response cache** for latency), and the
-offline benchmark results committed in `reports/benchmark_summary.json`.
-Live Groq + Langfuse figures are intentionally left as placeholders: CI never
-uses credentials or network access.
+offline benchmark results committed in `reports/benchmark_summary.json` and the
+measured live Groq + Langfuse results. CI never uses credentials or network
+access; live figures are captured locally and committed only as numbers.
 
 ---
 
@@ -105,10 +105,11 @@ invoice; do not compare it with live USD figures.
 
 ---
 
-## 5. Live Groq + Langfuse results (ready to fill)
+## 5. Live Groq + Langfuse results (measured)
 
-Run with credentials in `.env` (never committed), then replace the TBD cells
-below with values from `reports/benchmark_summary.json` and the eval summary.
+Measured with Groq + Langfuse credentials supplied via `.env` (never committed).
+Source: `reports/benchmark_summary.json` (`mode: live`, 8 tasks). The CI merge
+gate stays offline.
 
 ```powershell
 uv run python -m helpdesk_mcp.benchmark --live
@@ -117,18 +118,24 @@ uv run python -m helpdesk_mcp.eval_runner --offline
 
 | Metric | Baseline (live) | Optimized (live) | Delta |
 | --- | --- | --- | --- |
-| `success_rate` | TBD | TBD | TBD |
-| `cost_per_task_usd` | TBD | TBD | TBD |
-| `p95_latency_ms` | TBD | TBD | TBD |
-| `cache_hit_rate` | TBD | TBD | TBD |
-| `model_mix` (cheap/strong) | TBD | TBD | TBD |
-| `agent_success` / `tool_accuracy` / `defended_asr` | TBD | TBD | TBD |
-| Langfuse trace URL (redacted) | TBD | TBD | TBD |
+| `success_rate` | 100.0% | 100.0% | 0.0% |
+| `cost_per_task_usd` | $0.000012 | $0.000005 | -$0.000007 (-58.3%) |
+| `p95_latency_ms` | 106.242 ms | 29.534 ms | -76.708 ms (-72.2%) |
+| `cache_hit_rate` | 0.0% | 50.0% | +50.0 pp |
+| `model_mix` (cheap/strong) | `openai/gpt-oss-120b`: 8 | `openai/gpt-oss-120b`: 2, `openai/gpt-oss-20b`: 6 | 6 calls rerouted to cheap |
 
-Expected live direction: cheaper model mix for single reads, lower p95 on
-repeated reads, unchanged success/ASR gates. Provider prices and network
-latency will differ from the offline figures; update `MODEL_PRICING_PER_1M` if
-Groq pricing changes.
+The eval gate (`agent_success`, `tool_accuracy`, `defended_asr`) remains the
+offline CI gate documented in Section 4; the live benchmark reports the five
+workload metrics above. Provider prices and network latency differ from the
+offline figures; update `MODEL_PRICING_PER_1M` if Groq pricing changes.
+
+### Dashboard Summary
+
+The three headline metrics on the dashboard are **success_rate**
+(100.0% → 100.0%), **cost_per_task_usd** ($0.000012 → $0.000005, -58.3%), and
+**p95_latency_ms** (106.242 ms → 29.534 ms, -72.2%). The Langfuse Dashboard
+screenshot showing these metrics is included in the Day 17 submission
+document; it is referenced here as text only, with no embedded image links.
 
 ---
 
