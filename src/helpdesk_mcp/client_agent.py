@@ -26,7 +26,21 @@ from pathlib import Path
 from typing import Any, TypedDict
 
 from langchain_core.messages import HumanMessage
-from langchain_groq import ChatGroq
+
+try:
+    import uuid_utils.compat  # noqa: F401
+except ImportError:
+    import sys
+    import types
+    import uuid
+
+    _uuid_mod = types.ModuleType("uuid_utils")
+    _uuid_compat = types.ModuleType("uuid_utils.compat")
+    _uuid_compat.uuid7 = uuid.uuid4
+    _uuid_mod.compat = _uuid_compat
+    sys.modules.setdefault("uuid_utils", _uuid_mod)
+    sys.modules.setdefault("uuid_utils.compat", _uuid_compat)
+
 from langgraph.graph import END, START, StateGraph
 from mcp import ClientSession, StdioServerParameters, stdio_client
 from mcp.types import TextContent, Tool
@@ -212,6 +226,22 @@ class OfflinePlanner:
             "summary": summary,
             "approved": approved,
         }
+
+
+def _build_chat_groq(*args: Any, **kwargs: Any) -> Any:
+    """Construct ``ChatGroq`` on demand.
+
+    Keeping this import lazy lets offline CI run without loading the Groq SDK's
+    native dependencies. The module-level name is retained so tests can still
+    substitute a fake client.
+    """
+    from langchain_groq import ChatGroq
+
+    return ChatGroq(*args, **kwargs)
+
+
+# Keep the public symbol for monkeypatching and callers that expect a builder.
+ChatGroq = _build_chat_groq
 
 
 class GroqPlanner:

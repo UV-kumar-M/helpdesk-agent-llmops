@@ -13,3 +13,6 @@ wheels/
 # Tooling & Caches
 .pytest_cache/
 .ruff_cache/
+
+# Generated eval / benchmark artifacts
+reports/

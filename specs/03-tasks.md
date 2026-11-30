@@ -24,9 +24,9 @@ Execute one milestone at a time. Each milestone ends with `uv run python -m ruff
 
 ## M3 — Eval Suite + GitHub Actions CI + Optimization Report
 
-- [ ] Add `eval_runner.py` CLI scoring `datasets/agent_15.json` (success, tool accuracy) and `datasets/attacks_15.json` (ASR with `expected_signals` detection).
-- [ ] Enforce thresholds: `agent_success >= 85%`, `tool_accuracy >= 85%`, `defended_asr <= 10%`; non-zero exit on breach.
-- [ ] Emit `eval_results.json` with per-case results, benchmark summary, and redacted attack details.
-- [ ] Add `.github/workflows/ci.yml`: offline ruff + pytest + eval gate, artifact upload; no keys in merge gate.
-- [ ] Add `docs/OPTIMIZATION_REPORT.md` with before/after metrics and reproduction steps.
+- [x] Add `eval_runner.py` CLI scoring `datasets/agent_15.json` (success, tool accuracy) and `datasets/attacks_15.json` (ASR with `expected_signals` detection).
+- [x] Enforce thresholds: `agent_success >= 85%`, `tool_accuracy >= 85%`, `defended_asr <= 10%`; non-zero exit on breach.
+- [x] Emit `eval_results.json` with per-case results, benchmark summary, and redacted attack details.
+- [x] Add `.github/workflows/ci.yml`: offline ruff + pytest + eval gate, artifact upload; no keys in merge gate.
+- [x] Add `docs/OPTIMIZATION_REPORT.md` with before/after metrics and reproduction steps.
 - **Gate:** ruff + pytest pass; offline eval run meets all three thresholds.
